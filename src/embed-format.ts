@@ -80,11 +80,15 @@ const words = (s: string) => s.toLowerCase().match(/[a-z0-9]+/g) ?? [];
 
 /**
  * True when the series name already tells you the car, e.g. "Toyota GR86 Cup"
- * for a Toyota GR86, or "Porsche Cup - Fixed" for a Porsche 911 Cup (992.2).
+ * for a Toyota GR86, "Porsche Cup - Fixed" or "Creventic 992 Endurance Cup"
+ * for a Porsche 911 Cup (992.2).
  */
 const seriesNamesCar = (series: string, car: string) => {
 	const seriesWords = new Set(words(series));
-	return words(car).some((w) => w.length >= 4 && seriesWords.has(w));
+	// Model numbers like "992" identify the car as well as a make does.
+	return words(car).some(
+		(w) => (w.length >= 4 || /^\d{3,}$/.test(w)) && seriesWords.has(w),
+	);
 };
 
 /** "🏁 **Series** · Track[ · Car]", leaving the car out when the series names it. */
