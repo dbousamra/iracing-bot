@@ -24,6 +24,7 @@ import type {
 	SessionData,
 	TeamRosterMember,
 } from "./iracing-client";
+import { overallFinish } from "./positions";
 import {
 	createBottleLeaderboardEmbed,
 	createCareerComparisonEmbed,
@@ -987,7 +988,7 @@ export const showRace = (iRacingClient: IRacingClient, db: Db): Command => ({
 				// If no tracked driver found, show the winner
 				if (!customerIdToShow) {
 					const results = raceSession.results as unknown as ResultEntry[];
-					const winner = results.find((r) => r.finish_position === 1);
+					const winner = results.find((r) => overallFinish(r) === 1);
 					customerIdToShow = winner?.cust_id;
 				}
 

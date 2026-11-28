@@ -8,6 +8,7 @@ import type {
 	SessionData,
 	SubsessionResults,
 } from "./iracing-client";
+import { classFinish, overallFinish, startPosition } from "./positions";
 import { compact, map } from "./util";
 
 export const getDriverResults = <
@@ -87,7 +88,7 @@ export const getLatestRace = async (
 	const allDriversData = classResults.map((res) => ({
 		custId: res.cust_id ?? 0,
 		oldiRating: res.oldi_rating < 0 ? 0 : res.oldi_rating,
-		finishPos: res.finish_position_in_class ?? res.finish_position ?? 0,
+		finishPos: classFinish(res),
 	}));
 
 	// Calculate rank within class by iRating
@@ -278,7 +279,7 @@ export const getTeamRaceData = async (
 		.filter((res) => res.car_class_id === teamEntry.car_class_id)
 		.map((res) => ({
 			oldIRating: res.oldi_rating,
-			finishPosition: res.finish_position_in_class,
+			finishPosition: classFinish(res),
 		}));
 
 	const carClass = results.car_classes.find(
@@ -288,14 +289,14 @@ export const getTeamRaceData = async (
 	return {
 		subsessionId,
 		teamId,
-		teamName: teamEntry.car_name,
-		series: results.season_name,
+		teamName: teamEntry.display_name,
+		series: results.series_name ?? results.season_name,
 		track: results.track.track_name,
 		carClass: carClass?.name ?? teamEntry.car_class_name,
 		strengthOfField: results.event_strength_of_field,
 		sessionStartTime: results.start_time,
-		teamPosition: teamEntry.finish_position,
-		teamPositionInClass: teamEntry.finish_position_in_class,
+		teamPosition: overallFinish(teamEntry),
+		teamPositionInClass: classFinish(teamEntry),
 		totalLaps: teamEntry.laps_complete,
 		totalIncidents: teamEntry.incidents,
 		drivers,
@@ -493,7 +494,7 @@ const calculateStats = (
 	const driverResults = validResults.map((result) => result.driverResult);
 	const totalRaces = driverResults.length;
 	const totalWins = driverResults.filter(
-		(result) => result.finish_position === 1,
+		(result) => classFinish(result) === 1,
 	).length;
 
 	const startingIrating = driverResults[0]?.oldi_rating ?? 0;
@@ -509,10 +510,10 @@ const calculateStats = (
 	const srGain = endingSr - startingSr;
 
 	const averageStartPosition =
-		driverResults.reduce((acc, result) => acc + result.starting_position, 0) /
+		driverResults.reduce((acc, result) => acc + startPosition(result), 0) /
 		totalRaces;
 	const averageFinishPosition =
-		driverResults.reduce((acc, result) => acc + result.finish_position, 0) /
+		driverResults.reduce((acc, result) => acc + classFinish(result), 0) /
 		totalRaces;
 	const averageIncidents =
 		driverResults.reduce((acc, result) => acc + result.incidents, 0) /
@@ -574,8 +575,8 @@ export const getSeasonLeaderboard = async (
 
 	// Build cache key (include customerIds in key if provided)
 	const cacheKey = customerIds
-		? `${seasonYear}_${seasonQuarter}_${licenseCategory.replace(/ /g, "_")}_custom_${customerIds.sort().join("_")}`
-		: `${seasonYear}_${seasonQuarter}_${licenseCategory.replace(/ /g, "_")}`;
+		? `v2_${seasonYear}_${seasonQuarter}_${licenseCategory.replace(/ /g, "_")}_custom_${customerIds.sort().join("_")}`
+		: `v2_${seasonYear}_${seasonQuarter}_${licenseCategory.replace(/ /g, "_")}`;
 
 	// Check cache first (unless force refresh)
 	if (!forceRefresh) {
@@ -849,7 +850,7 @@ export const getBottleLeaderboard = async (
 	);
 
 	// v2: entries carry avgLevel; older cached rows lack it.
-	const cacheKey = `bottle_v2_${seasonYear}_${seasonQuarter}_${licenseCategory.replace(/ /g, "_")}_${customerIds.sort().join("_")}`;
+	const cacheKey = `bottle_v3_${seasonYear}_${seasonQuarter}_${licenseCategory.replace(/ /g, "_")}_${customerIds.sort().join("_")}`;
 
 	if (!forceRefresh) {
 		const cached = await db.getBottleLeaderboardCache(cacheKey);
@@ -913,17 +914,13 @@ export const getBottleLeaderboard = async (
 						const allDriversData = classResults.map((res) => ({
 							custId: res.cust_id ?? 0,
 							oldiRating: res.oldi_rating < 0 ? 0 : res.oldi_rating,
-							finishPos:
-								res.finish_position_in_class ?? res.finish_position ?? 0,
+							finishPos: classFinish(res),
 						}));
 
 						try {
 							return calculateMichaelsBottleMeter({
 								custId: driverResult.cust_id ?? 0,
-								finishPos:
-									driverResult.finish_position_in_class ??
-									driverResult.finish_position ??
-									0,
+								finishPos: classFinish(driverResult),
 								allDriversData,
 								incidents: driverResult.incidents,
 								laps: driverResult.laps_complete,
